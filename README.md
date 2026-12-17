@@ -1,0 +1,30 @@
+# Anchor · Godot 播放器
+
+MIT。检出到游戏项目的 `addons/anchor`。完整示例随编辑器的 Anchor-Godot.zip 分发。
+
+## Godot 4.8
+
+解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
+
+```gdscript
+extends Node2D
+
+var actor=preload("res://addons/anchor/anchor_player.gd").new()
+
+func _ready():
+    add_child(actor)
+    actor.position=Vector2(360,260)
+    actor.animation_event.connect(func(event): print(event))
+    if actor.load_file("res://samples/lamp.anchor.json"):
+        actor.play()
+```
+
+- 两种节点都支持 play(from_start)、pause、stop、seek(frame)、advance(seconds)、set_skin(title) 和 animation_finished 信号。传空字符串清除套装覆盖。loop 控制循环，speed 可为负。需要手动驱动时先 pause，再调用 advance，避免重复推进。
+- 工程播放器另有 play_clip(title, fade_seconds)，过渡混合锚点位置。运行时调用 actor.view.rig 修改数据后请注意，下一次采样可能由轨道重写这些值。工程可由 Godot 兼容读取旧版 anchor=1，重新另存后再交给 Rust。
+- 两种节点默认跟随宿主纹理过滤。需要与 Rust CPU 参考结果比较时，把节点的 texture_filter 设为 CanvasItem.TEXTURE_FILTER_NEAREST。
+
+## 事件语义
+
+直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
+
+非循环时动作包在末尾保留最后一个可见帧，工程可以采到作者在终点写入的额外姿势。相同整数帧的顶点对照与透明度验证方法见编辑器仓库 docs/QA.md。
