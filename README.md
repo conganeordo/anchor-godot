@@ -105,3 +105,7 @@ func update_attachment():
 ```
 
 每页复用同一纹理。帧率、循环和帧矩形写入 SpriteFrames。事件保留在 `sheet.info.events`，由宿主按经过的帧区间派发。挂点已换算成相对角色原点的像素坐标。图集和烘焙动作都无法重新编辑或求解原有约束。
+
+## 周期相位
+
+`normalized_phase()` 返回当前帧除以片段长度。`seek_phase(phase)` 按归一化位置静默跳转，循环时取模，单次播放时限制在 0 到 1。`play_synced(name, seconds)` 在目标片段的对应相位开始混合，不重新触发第 0 帧事件。普通起播沿用 `play_clip`。支撑期不同的步态可由游戏再调用 `seek_phase` 对齐脚步。
