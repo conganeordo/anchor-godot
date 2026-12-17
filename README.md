@@ -109,3 +109,20 @@ func update_attachment():
 ## 周期相位
 
 `normalized_phase()` 返回当前帧除以片段长度。`seek_phase(phase)` 按归一化位置静默跳转，循环时取模，单次播放时限制在 0 到 1。`play_synced(name, seconds)` 在目标片段的对应相位开始混合，不重新触发第 0 帧事件。普通起播沿用 `play_clip`。支撑期不同的步态可由游戏再调用 `seek_phase` 对齐脚步。
+
+## 可选的原生导入
+
+保留直接加载 .anchor.json 的用法。需要 Godot 导入缓存时，复制 addons/anchor 与 addons/anchor_import，启用 Anchor Import 插件。将同一 JSON 内容保存为 .anchor 文件，避免接管项目中的其他 JSON。将导入的资源拖到播放器的 Resource 属性，在 Initial Clip 中填片段名。留空时用工程当前片段。
+
+导入器在保存 .res 前验证工程。Godot 检测源文件变化时重导入。运行中的独立游戏进程不会监视编辑器磁盘目录。工具可用 resource.update_source(text) 提交新内容，验证失败会保留旧资源。共享资源的播放实例保留归一化时间，按名称恢复已有片段、皮肤、目标与贴图覆盖。重载后重新设置依赖索引的遮罩。共享片段数据只读。
+
+```gdscript
+var mask = {"clip":"combat", "pins":[12,13], "layers":[5], "weight":0.7, "frame":8}
+$Actor.smooth_fade = true
+$Actor.play_synced("run", 0.15)
+$Actor.set_overlays([mask])
+```
+
+上例索引来自 Orbit Cat。移除 frame 即按主片段相位同步。传空数组清除叠加。AnimationTree 可将值轨道绑定到 Actor:tree_phase 和 Actor:tree_weight。前者暂停内部时钟并静默定位，后者更新首个遮罩的权重。事件由外部时间轴负责，避免双重触发。验证见 anchor-orbit/tests/tree.gd。暂不增加独立混合树界面。
+
+用 PowerShell 7 执行 `./tests/import.ps1 -Godot $env:GODOT -Project ../anchor-editor/examples/gallery/chest.anchor.json` 验证全新项目的导入与重导入。
