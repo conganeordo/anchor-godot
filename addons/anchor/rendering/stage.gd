@@ -16,6 +16,8 @@ var bg=0
 var multi=[]
 var box=Rect2()
 
+var overrides={}
+
 func center():
 	return size*0.5+pan
 
@@ -77,10 +79,10 @@ func _draw():
 	draw_set_transform(center(),0,Vector2.ONE*zoom)
 	for g in ghosts:
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),g[0],g[1],PackedColorArray([Color(0.6,0.9,1,0.19)]),g[2],PackedInt32Array(),PackedFloat32Array(),g[3].get_rid())
-	for i in rig.layers.size():
+	for i in rig.draw_order():
 		var l=rig.layers[i]
 		if not l.visible: continue
-		var texture=l.assets[l.variant].tex
+		var texture=overrides.get(i,l.assets[l.variant].tex)
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),rig.triangles(l),geo[i],PackedColorArray([Color(1,1,1,l.get('opacity',1.0)) ]),rig.uvs(l),PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 	if clean: return
 	if camera_frame.has_area():

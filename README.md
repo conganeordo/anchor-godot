@@ -55,3 +55,53 @@ func switch_to(title: String):
 正向重播或切换片段立即交付一次第 0 帧事件。继续播放和直接 seek 不触发事件。正向推进在 (旧帧, 新帧] 触发，倒放在 [新帧, 旧帧) 触发。跨多圈时按照经过顺序投递，循环边界正向先终点后起点，反向先起点后终点。Rust 的 tick 在暂停时不推进。单次跨过 65,536 个以上循环标记会拒绝该次推进，可以改为 seek 或将步长拆小。
 
 非循环时动作包在末尾保留最后一个可见帧，工程可以采到作者在终点写入的额外姿势。相同整数帧的顶点对照与透明度验证方法见编辑器仓库 docs/QA.md。
+
+## 挂点、目标与换装
+
+给锚点和需要换装的图层设置唯一名称。以下示例中 player 是可编辑工程播放器，prop 是它的子节点。每次动画采样后更新挂件。
+
+```gdscript
+var hand = player.marker("右腕", "右肘", Vector2(4, 0))
+if hand != null:
+    prop.transform = hand
+var label_pose = player.marker("箱盖轴", "箱盖端", Vector2(12, -6))
+if label_pose != null:
+    sign_node.transform = label_pose
+
+if not player.set_target("右腕", Vector2(48, 12), 0.75):
+    push_warning(player.last_error)
+player.release_target("右腕")
+player.set_texture("右鞋", replacement_texture)
+player.set_texture("右鞋", null)
+```
+
+目标位置使用工程坐标。先混合动画，再按权重求解。锁定优先，阻断允许直接控制，子点继承上游移动。权重 0 或释放会还原动画。换图只覆盖绘制，清空后恢复当前皮肤或片段贴图。找不到或重名时读取 last_error。动作包播放器的 `marker("右腕")` 读取当前整数帧烘焙变换，未导出时为 null。
+
+## 将图集导入 AnimatedSprite2D
+
+单独使用图集时仅需 `playback/sheet_loader.gd` 和导出的 sheet.json、同目录 PNG。使用 res:// 时将 JSON 加入项目导出过滤器。以下脚本挂在 AnimatedSprite2D 上。
+
+```gdscript
+extends AnimatedSprite2D
+const Sheet = preload("res://addons/anchor/playback/sheet_loader.gd")
+var sheet
+
+func _ready():
+    sheet = Sheet.load_sheet("res://art/walk/sheet.json")
+    if not sheet:
+        push_error("无法读取 walk 图集或分页图片")
+        return
+    sprite_frames = sheet.frames
+    centered = false
+    offset = -sheet.origin
+    frame_changed.connect(update_attachment)
+    play(sheet.info.name)
+    update_attachment()
+
+func update_attachment():
+    var pose = Sheet.marker(sheet, frame, "右腕")
+    if pose != null and has_node("Prop"):
+        $Prop.transform = pose
+```
+
+每页复用同一纹理。帧率、循环和帧矩形写入 SpriteFrames。事件保留在 `sheet.info.events`，由宿主按经过的帧区间派发。挂点已换算成相对角色原点的像素坐标。图集和烘焙动作都无法重新编辑或求解原有约束。

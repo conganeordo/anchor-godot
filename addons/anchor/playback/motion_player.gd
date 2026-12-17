@@ -41,6 +41,24 @@ func load_file(path):
 			l.images[i]=ImageTexture.create_from_image(img)
 		for v in l.skins.values():
 			if not v is float or floor(v)!=v or v<0 or v>=l.images.size(): return false
+	if not pack.get("order",[]) is Array: return false
+	var prior=-1
+	for key in pack.get("order",[]):
+		if not key is Dictionary or key.get("curve","step")!="step" or not key.get("t") is float or key.t!=floor(key.t) or key.t<=prior or key.t>pack.frames.size() or not key.get("value") is Array: return false
+		prior=key.t
+		var ids=[]
+		for i in key.value:
+			if not i is float or i!=floor(i): return false
+			ids.append(int(i))
+		key.value=ids.duplicate()
+		ids.sort()
+		if ids!=range(pack.layers.size()): return false
+	if pack.has("markers"):
+		if not pack.markers is Array or pack.markers.size()!=pack.frames.size(): return false
+		for row in pack.markers:
+			if not row is Dictionary: return false
+			for m in row.values():
+				if not m is Array or m.size()!=3 or not m.all(func(x): return x is float and is_finite(x)): return false
 	for frame in pack.frames:
 		if not frame is Array or frame.size()!=pack.layers.size(): return false
 		for i in frame.size():
@@ -134,7 +152,11 @@ func _draw():
 	var a=data.frames[mini(int(cursor),n-1)]
 	var b=data.frames[(int(cursor)+1)%n if loop else mini(int(cursor)+1,n-1)]
 	var t=cursor-floor(cursor)
-	for i in data.layers.size():
+	var order=range(data.layers.size())
+	for k in data.get("order",[]):
+		if k.t>cursor: break
+		order=k.value
+	for i in order:
 		var l=data.layers[i]
 		var verts=a[i].xy.duplicate()
 		if t>0:
@@ -142,3 +164,8 @@ func _draw():
 		var texture=l.images[int(l.skins.get(skin,a[i].variant))]
 		var colors=PackedColorArray([Color(1,1,1,lerpf(a[i].opacity,b[i].opacity,t))])
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),l.triangles,verts,colors,l.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+
+func marker(title):
+	if not data.has("markers"): return null
+	var m=data.markers[int(cursor)].get(title)
+	return Transform2D(m[2],Vector2(m[0],m[1])) if m else null

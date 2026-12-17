@@ -14,7 +14,7 @@ var fade_time=0.0
 
 func play_clip(title,fade_seconds=0.0):
 	if not view.rig or not view.rig.clips.has(title) or not is_finite(fade_seconds): return false
-	transition=view.rig.pose()
+	transition=animated_pose.duplicate(true) if not animated_pose.is_empty() else view.rig.pose()
 	transition.properties=[]
 	for l in view.rig.layers:
 		transition.properties.append([l.get("turn",0.0),l.get("magnify",1.0),l.get("opacity",1.0)])
@@ -44,6 +44,10 @@ func load_file(path):
 	var rig=preload("../core/document.gd").decode(FileAccess.get_file_as_string(path))
 	if rig==null: return false
 	transition={}
+	targets.clear()
+	view.overrides.clear()
+	animated_pose.clear()
+	skin=""
 	view.rig=rig
 	for clip in rig.clips.values():
 		if not clip.has('rest'): clip.rest=rig.pose()
@@ -69,6 +73,12 @@ func seek(frame):
 			l.magnify=lerpf(a[1],l.get("magnify",1.0),u)
 			l.opacity=lerpf(a[2],l.get("opacity",1.0),u)
 		if u>0: view.rig.solve(-1,Vector2.ZERO)
+	animated_pose=view.rig.pose()
+	var requested={}
+	for i in targets:
+		var a=view.rig.points[i]
+		if not a.get("locked",false): requested[i]=a.p.lerp(targets[i][0],targets[i][1])
+	view.rig.control_targets(requested)
 	if skin!="":
 		for l in view.rig.layers:
 			if l.get("skins",{}).has(skin): l.variant=l.skins[skin]
@@ -106,3 +116,63 @@ func advance(dt):
 
 func _process(delta):
 	if playing: advance(delta)
+
+var targets={}
+var animated_pose={}
+var last_error=""
+
+func lookup(items,title):
+	var id=-1
+	last_error=""
+	for i in items.size():
+		if title=="" or items[i].get("title","")!=title: continue
+		if id!=-1:
+			last_error="Ambiguous name: "+title
+			return -1
+		id=i
+	if id==-1: last_error="Missing name: "+title
+	return id
+
+func marker(title,toward="",offset=Vector2.ZERO):
+	if not view.rig: return null
+	var points=view.rig.points
+	var i=lookup(points,title)
+	if i<0: return null
+	var angle=0.0
+	if toward!="":
+		var j=lookup(points,toward)
+		if j<0: return null
+		angle=(points[j].p-points[i].p).angle()
+	return Transform2D(angle,points[i].p).translated_local(offset)
+
+func set_target(title,pos,weight=1.0):
+	if not view.rig: return false
+	var i=lookup(view.rig.points,title)
+	if i<0: return false
+	if view.rig.rigid_selection([i]).any(func(j): return view.rig.points[j].get("locked",false) or view.rig.points[j].fixed) or not pos.is_finite() or not is_finite(weight) or weight<0 or weight>1:
+		last_error="Locked pin or invalid target: "+title
+		return false
+	if weight==0: targets.erase(i)
+	else: targets[i]=[pos,weight]
+	seek(view.rig.cursor)
+	return true
+
+func release_target(title):
+	if not view.rig: return false
+	var i=lookup(view.rig.points,title)
+	if i<0: return false
+	targets.erase(i)
+	seek(view.rig.cursor)
+	return true
+
+func set_texture(title,texture):
+	if not view.rig: return false
+	var i=lookup(view.rig.layers,title)
+	if i<0: return false
+	if texture==null: view.overrides.erase(i)
+	elif texture is Texture2D and texture.get_width()>0 and texture.get_height()>0: view.overrides[i]=texture
+	else:
+		last_error="Invalid texture: "+title
+		return false
+	view.queue_redraw()
+	return true

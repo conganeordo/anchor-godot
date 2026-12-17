@@ -28,6 +28,7 @@ static func encode(r):
 		if c.has('render'): item.render=c.render.duplicate()
 		for f in c.keys:
 			item.frames.append({"frame":f,"pose":c.keys[f].duplicate(true)})
+		if c.has("order"): item.order=c.order.duplicate(true)
 		data.clips.append(item)
 	data.erase("frames")
 	data.anchor=2
@@ -112,6 +113,18 @@ static func decode(content):
 		r.current=c.title
 		r.clips[r.current]=r.Motion.clip(c.title,c.length,c.fps)
 		r.clips[r.current].events=c.events
+		if c.has("order"):
+			if not c.order is Array: return null
+			var prior=-1
+			for k in c.order:
+				if not k is Dictionary or k.get("curve","step")!="step" or not k.get("t") is int or k.t<=prior or k.t>c.length or not k.get("value") is Array: return null
+				if not k.value.all(func(i): return i is int): return null
+				var ids=k.value.duplicate()
+				ids.sort()
+				if ids!=range(r.layers.size()): return null
+				prior=k.t
+				k.curve="step"
+			r.clips[r.current].order=c.order
 		if c.has("render"):
 			if preload("../rendering/render_settings.gd").validate(c.render,c.length)!="": return null
 			r.clips[r.current].render=c.render

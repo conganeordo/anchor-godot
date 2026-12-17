@@ -74,8 +74,34 @@ func can_parent(id,parent):
 		parent=points[parent].get("parent",-1)
 	return true
 
-# Resolve displacement once per point, regardless of numbering or selection order.
-# Explicit targets use project coordinates and override inherited displacement.
+# A rigid layer located by multiple stationary pins must move as a unit.
+func rigid_selection(selection):
+	var ids=selection.duplicate()
+	var changed=true
+	while changed:
+		changed=false
+		for l in layers:
+			if l.soft or l.ids.size()<2: continue
+			var constrained=l.ids.filter(func(i): return anchored(i))
+			if constrained.size()<2 or not constrained.any(func(i):return i in ids): continue
+			for i in l.ids:
+				if i not in ids:
+					ids.append(i)
+					changed=true
+	return ids
+
+func control_targets(requested):
+	var result={}
+	for id in requested:
+		var delta=requested[id]-points[id].p
+		var group=rigid_selection([id])
+		if group.any(func(i): return points[i].fixed or points[i].get("locked",false)): continue
+		# Multiple runtime controls on one rigid attachment must agree.
+		if group.any(func(i): return requested.has(i) and not (requested[i]-points[i].p).is_equal_approx(delta)): continue
+		for i in group: result[i]=points[i].p+delta
+	apply_targets(result)
+
+# Explicit project-space targets override inherited displacement.
 func place(targets):
 	var pending=targets.keys()
 	var children={}
@@ -101,8 +127,18 @@ func layer(title,img,origin,ids=[],soft=false):
 	var l={"title":title,"assets":[asset(img)],"variant":0,"origin":origin,"size":Vector2(img.get_size()),"ids":ids.duplicate(),"local":[],"soft":soft,"visible":true}
 	for i in ids:
 		l.local.append(points[i].p-origin)
+	for c in clips.values():
+		for k in c.get("order",[]): k.value.append(layers.size())
 	layers.append(l)
 	return l
+
+func draw_order(t=-1,front_first=false):
+	var order=range(layers.size())
+	for k in clips[current].get("order",[]):
+		if k.t>(cursor if t<0 else t): break
+		order=k.value.duplicate()
+	if front_first: order.reverse()
+	return order
 
 func pose():
 	var p=[]
