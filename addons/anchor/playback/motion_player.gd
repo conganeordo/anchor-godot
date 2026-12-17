@@ -59,7 +59,8 @@ func load_file(path):
 		if not ev is Dictionary or not ev.get("t") is float or not ev.get("name") is String: return false
 		if ev.t<0 or ev.t>pack.frames.size() or floor(ev.t)!=ev.t: return false
 	data=pack
-	seek(0)
+	if playing: play()
+	else: seek(0)
 	return true
 
 func seek(t):
@@ -76,6 +77,9 @@ func play(from_start=true):
 	if from_start and not data.is_empty():
 		seek(data.frames.size()-1 if speed<0 else 0)
 	playing=true
+	if from_start and not data.is_empty() and speed>=0:
+		for ev in data.events:
+			if ev.t==0: animation_event.emit(ev.name)
 
 func pause():
 	playing=false
