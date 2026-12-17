@@ -1,10 +1,10 @@
 # Anchor · Godot 播放器
 
-MIT。检出到游戏项目的 `addons/anchor`。完整示例随编辑器的 Anchor-Godot.zip 分发。
+MIT。独立克隆本仓库，将根目录的 .gd 文件与 LICENSE 复制到游戏的 `addons/anchor/`。开发 Anchor 编辑器时请与 anchor-editor 平级放置，由编辑器同步脚本。
 
 ## Godot 4.8
 
-解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
+可选示例由 anchor-editor 构建。解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
 
 ```gdscript
 extends Node2D
