@@ -42,6 +42,13 @@ def notices():
 def package():
     libraries = {"anchor_godot.dll": b"MZ", "libanchor_godot.so": b"\x7fELF",
                  "libanchor_godot.dylib": b"\xca\xfe\xba\xbe"}
+    for abi, machine in (("arm64-v8a", 183), ("x86_64", 62)):
+        name = f"android/{abi}/libanchor_godot.so"
+        libraries[name] = b"\x7fELF"
+        if int.from_bytes((BIN / name).read_bytes()[18:20], "little") != machine:
+            raise ValueError(f"Wrong ABI for {abi}")
+    for suffix in ("", ".threads"):
+        libraries[f"anchor_godot{suffix}.wasm"] = b"\0asm"
     config = (BIN.parent / "anchor.gdextension").read_text()
     for name, header in libraries.items():
         if name not in config or not (BIN / name).read_bytes().startswith(header):
@@ -54,6 +61,20 @@ def package():
             out.write(ROOT / path, path)
         for name in libraries:
             out.write(BIN / name, "addons/anchor/bin/" + name)
+        import plistlib
+        framework = BIN / "AnchorCore.xcframework"
+        info = framework / "Info.plist"
+        variants = plistlib.loads(info.read_bytes())["AvailableLibraries"]
+        platforms = {v.get("SupportedPlatformVariant", "device"): set(v["SupportedArchitectures"])
+                     for v in variants if v["SupportedPlatform"] == "ios"}
+        if framework.name not in config or platforms != {"device": {"arm64"}, "simulator": {"arm64", "x86_64"}}:
+            raise ValueError("Incomplete iOS framework")
+        for v in variants:
+            archive_file = framework / v["LibraryIdentifier"] / v["LibraryPath"]
+            if not archive_file.stat().st_size:
+                raise ValueError("Empty iOS archive")
+            out.write(archive_file, archive_file.relative_to(ROOT))
+        out.write(info, info.relative_to(ROOT))
         out.write(NOTICE, "addons/anchor/THIRD_PARTY.txt")
         out.write(ROOT / "LICENSE", "addons/anchor/LICENSE")
         out.write(ROOT / "native/runtime-rev", "addons/anchor/RUNTIME_COMMIT.txt")

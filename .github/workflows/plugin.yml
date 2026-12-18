@@ -1,7 +1,7 @@
 name: Godot plugin
 on:
   push:
-    branches: [main]
+    branches: [main, feature/mobile-web]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -93,8 +93,63 @@ jobs:
           name: native-${{ matrix.os }}
           path: anchor-godot/addons/anchor/bin/
           if-no-files-found: error
+  cross:
+    name: Cross · ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: web, os: ubuntu-24.04}
+          - {target: android, os: ubuntu-24.04}
+          - {target: ios, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: anchor-godot
+          persist-credentials: false
+      - id: runtime
+        run: echo "rev=$(cat anchor-godot/native/runtime-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          repository: conganeordo/anchor-rust
+          ref: ${{ steps.runtime.outputs.rev }}
+          path: anchor-rust
+          persist-credentials: false
+      - if: matrix.target == 'web'
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 6.0.12
+      - name: Toolchain
+        run: |
+          if [[ "${{ matrix.target }}" == web ]]; then
+            rustup toolchain install nightly-2026-09-29 --profile minimal --component rust-src --target wasm32-unknown-emscripten
+            rustup override set nightly-2026-09-29
+          else
+            rustup toolchain install stable --profile minimal
+            rustup override set stable
+          fi
+          if [[ "${{ matrix.target }}" == android ]]; then
+            ndk=28.2.13676358
+            if [[ ! -d "$ANDROID_HOME/ndk/$ndk" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"; fi
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            anchor-godot/native/target
+          key: cross-v1-${{ matrix.target }}-${{ hashFiles('anchor-godot/native/Cargo.lock', 'anchor-godot/scripts/cross.sh') }}
+      - run: bash scripts/cross.sh ${{ matrix.target }}
+        working-directory: anchor-godot
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.target }}
+          path: anchor-godot/addons/anchor/bin/
+          if-no-files-found: error
   package:
-    needs: native
+    needs: [native, cross]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
