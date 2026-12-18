@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      ios_simulator:
+        description: Also build a matching Godot 4.8 ARM64 simulator and run the iOS app
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -176,7 +181,7 @@ jobs:
           - {target: android, os: ubuntu-24.04}
           - {target: ios, os: macos-15}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
@@ -185,6 +190,14 @@ jobs:
         with:
           name: Anchor-Godot
           path: bundle
+      - if: matrix.target == 'ios' && inputs.ios_simulator
+        uses: actions/cache@v5
+        id: simulator
+        with:
+          key: ios48-arm-${{ hashFiles('tests/simulator.sh', 'tests/xcode.sh') }}
+          path: simulator.a
+      - if: matrix.target == 'ios' && inputs.ios_simulator && steps.simulator.outputs.cache-hit != 'true'
+        run: bash tests/simulator.sh
       - run: bash tests/export.sh ${{ matrix.target }}
       - if: matrix.target == 'android'
         name: Start x86_64 emulator and verify playback

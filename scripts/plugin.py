@@ -79,6 +79,7 @@ def package():
             out.write(archive_file, archive_file.relative_to(ROOT))
         out.write(info, info.relative_to(ROOT))
         out.write(NOTICE, "addons/anchor/THIRD_PARTY.txt")
+        out.write(ROOT / "README.md", "addons/anchor/README.md")
         out.write(ROOT / "LICENSE", "addons/anchor/LICENSE")
         out.write(ROOT / "native/runtime-rev", "addons/anchor/RUNTIME_COMMIT.txt")
     with zipfile.ZipFile(archive) as z:
