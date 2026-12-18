@@ -1,0 +1,37 @@
+name: Mobile testing
+on:
+  push:
+    branches: [feature/mobile-web]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: android, os: ubuntu-24.04}
+          - {target: ios, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Anchor-Godot
+          path: bundle
+          github-token: ${{ github.token }}
+          run-id: 50227863597
+      - run: bash tests/export.sh ${{ matrix.target }}
+      - if: matrix.target == 'android'
+        name: Start x86_64 emulator and verify playback
+        run: bash tests/android.sh
+      - if: always() && matrix.target == 'web'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Chromium-playback
+          path: output/*.png
+          if-no-files-found: warn

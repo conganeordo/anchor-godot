@@ -22,7 +22,7 @@ Cross-Origin-Opener-Policy: same-origin
 Cross-Origin-Embedder-Policy: require-corp
 ```
 
-如果游戏读取 .anchor.json，记得把 *.json 加入非资源文件导出过滤器。示例见 [测试预设](tests/export/export_presets.cfg)。
+移动端导出前，在项目设置里启用 Import ETC2 ASTC（rendering/textures/vram_compression/import_etc2_astc）。如果游戏读取 .anchor.json，记得把 *.json 加入非资源文件导出过滤器。示例见 [测试预设](tests/export/export_presets.cfg)。
 
 ## 从源码构建
 
