@@ -49,7 +49,7 @@ case "$1" in
     ;;
   web)
     target=wasm32-unknown-emscripten
-    flags="-Clink-args=-sSIDE_MODULE=2 -Cllvm-args=-enable-emscripten-cxx-exceptions=0 -Zdefault-visibility=hidden -Zlink-native-libraries=no -Zemscripten-wasm-eh=false"
+    flags="-Clink-args=-sSIDE_MODULE=2 -Cpanic=abort -Zdefault-visibility=hidden -Zlink-native-libraries=no"
     for mode in single threads; do
       extra=""
       suffix=""
@@ -59,7 +59,7 @@ case "$1" in
         suffix=.threads
         features=web
       fi
-      RUSTFLAGS="$flags $extra" cargo build "${args[@]}" -Zbuild-std --target "$target" --features "$features"
+      RUSTFLAGS="$flags $extra" cargo build "${args[@]}" -Zbuild-std=std,panic_abort --target "$target" --features "$features"
       cp "native/target/$target/release/anchor_godot.wasm" "$bin/anchor_godot$suffix.wasm"
     done
     ;;
