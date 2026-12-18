@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 桌面 | Windows x64、Linux x64、macOS 通用动态库 | macOS 临时签名，未公证 |
 | Android | arm64-v8a、x86_64 | 只勾选支持的 ABI，最低 API 24。原生库按 16 KB 页对齐 |
-| iOS | ARM64 真机、ARM64 和 x86_64 模拟器 | 保留整个 AnchorCore.xcframework。用 macOS 和 Xcode 导出并设置自己的 Team 和 Bundle ID。部署目标不低于 iOS 14 |
+| iOS | ARM64 真机、ARM64 和 x86_64 模拟器 | 保留整个 AnchorCore.xcframework。用 macOS 和 Xcode 导出并设置自己的 Team 和 Bundle ID。部署目标不低于 iOS 14。官方 4.8 模板的模拟器库使用 x86_64，Apple Silicon 上需通过 Rosetta 运行该模拟器应用。自编译 ARM64 模拟器引擎可使用对应的插件切片 |
 | Web | wasm32 单线程和多线程 | 使用 Compatibility 渲染器，开启 **Extensions Support**。Godot 根据 **Thread Support** 选择对应模块 |
 
 Web 支持处于实验阶段。将导出的全部文件部署到同一站点，保留模块的原始文件名，游戏导出名不要使用 anchor_godot。服务器应为 .wasm 返回 `application/wasm`。建议先关闭线程，在 localhost 或 HTTPS 上测试。多线程要启用跨源隔离，例如通过下面的响应头。

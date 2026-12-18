@@ -63,7 +63,11 @@ case "$platform" in
     if [[ -e Anchor.zip ]]; then unzip -qo Anchor.zip; fi
     project=$(find . -name '*.xcodeproj' -type d | head -1)
     grep -q 'AnchorCore.xcframework' "$project/project.pbxproj"
-    xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch arm64 \
+    # Official Godot 4.8 templates include x86_64 simulator code and arm64 device code.
+    xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 \
+        CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/device" build > device.log || { tail -60 device.log; exit 1; }
+    nm -gU device/*.app/Anchor | grep -w _gdext_rust_init
+    xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch x86_64 \
         CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/app" build > build.log || { tail -60 build.log; exit 1; }
     nm -gU app/*.app/Anchor | grep -w _gdext_rust_init
     bash ../tests/ios.sh
