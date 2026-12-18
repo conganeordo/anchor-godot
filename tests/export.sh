@@ -69,7 +69,8 @@ case "$platform" in
         CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/device" build > device.log || { tail -60 device.log; exit 1; }
     nm -gU device/*.app/Anchor | grep -w _gdext_rust_init
     if [[ -f ../simulator.a ]]; then
-      archive=$(find . -path '*libgodot*.xcframework/*-simulator/libgodot.a' | head -1)
+      find . -name libgodot.a
+      archive=$(find . -path '*.xcframework/*-simulator/libgodot.a' | head -1)
       test -f "$archive"
       cp ../simulator.a "$archive"
       xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch arm64 \
