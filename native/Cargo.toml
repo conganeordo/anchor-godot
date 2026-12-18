@@ -1,0 +1,17 @@
+[package]
+name = "anchor-godot"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anchor-runtime = { path = "../../anchor-rust" }
+godot = { version = "=0.5.6", default-features = false, features = ["api-4-4"] }
+serde_json = "1"
+
+[profile.release]
+strip = true

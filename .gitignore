@@ -1,2 +1,4 @@
 .godot/
 *.gd.uid
+/addons/anchor/bin/
+/native/target/

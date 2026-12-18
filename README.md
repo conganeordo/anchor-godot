@@ -1,6 +1,12 @@
 # Anchor · Godot 播放器
 
-MIT。独立克隆本仓库，将本仓库的 `addons/anchor/` 整个复制到游戏的 `addons/` 下，并附上 LICENSE。开发 Anchor 编辑器时请与 anchor-editor 平级放置，由编辑器同步脚本。
+MIT。源码开发需要同级的 anchor-rust、Rust 1.94+ 和平台链接器。先在本仓库运行以下命令。
+
+```powershell
+pwsh -File scripts/build-native.ps1
+```
+
+脚本用 Cargo.lock 构建本机的 AnchorCore。Godot 4.8 已在 Windows x64 验证。Linux x64 和 macOS 需要在目标平台构建并验证。动态库不入库。构建后将本仓库的 `addons/anchor/` 整个复制到游戏的 `addons/` 下，并附上 LICENSE。开发 Anchor 编辑器时请与 anchor-editor 平级放置，由编辑器同步脚本。
 
 ## 目录
 
@@ -9,15 +15,15 @@ MIT。独立克隆本仓库，将本仓库的 `addons/anchor/` 整个复制到�
 | 目录 | 职责 |
 |---|---|
 | playback | 可编辑工程播放器、烘焙动作播放器 |
-| core | 文档读写、动画采样、贴图数据 |
-| rigging | 锚点求解、肢体约束、网格工具 |
+| core | 文档读写、原生接口、贴图数据 |
+| rigging | 锚点编辑、调用 Rust 求解器、网格工具 |
 | rendering | 舞台绘制、渲染设置、效果与变换手柄 |
 
 旧版项目升级时，将播放器入口从 `addons/anchor/anchor_player.gd` 改为 `addons/anchor/playback/anchor_player.gd`。烘焙播放器同样移到 playback 目录。
 
 ## Godot 4.8
 
-可选示例由 anchor-editor 构建。解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，也可单独复制其中的 `playback/motion_player.gd` 只播动作包。JSON 在导出游戏时要作为非资源文件一并打包。
+可选示例由 anchor-editor 构建。解压 Anchor-Godot.zip，导入 GodotPlayer/project.godot。左边播放工程，右边播放动作包。空格切换播放，R 反向，方向键逐帧，Home 归零。这个工程不依赖编辑器。可将 `addons/anchor` 整个复制到自己的项目，保留 anchor.gdextension 和 bin 下对应平台的动态库。工程和动作包都依赖 AnchorCore。JSON 在导出游戏时要作为非资源文件一并打包。
 
 ```gdscript
 extends Node2D
