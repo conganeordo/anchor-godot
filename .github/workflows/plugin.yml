@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   native:
+    name: Native · ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +39,12 @@ jobs:
           ref: ${{ steps.runtime.outputs.rev }}
           path: anchor-rust
           persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          key: anchor-${{ matrix.os }}-${{ hashFiles('anchor-godot/native/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry
+            anchor-godot/native/target
       - name: Compile AnchorCore
         working-directory: anchor-godot
         shell: bash
