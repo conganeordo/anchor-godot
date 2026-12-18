@@ -12,15 +12,7 @@ download() {
   echo "$3  $2" | shasum -a 256 -c -
 }
 if [[ $platform == ios ]]; then
-  # Godot 4.8 templates reference iOS 26 Metal APIs even in Compatibility mode.
-  export DEVELOPER_DIR="$(python3 - <<'PY'
-from pathlib import Path
-import re
-apps = [p for p in Path("/Applications").glob("Xcode_26*.app") if "beta" not in p.name.lower()]
-print(max(apps, key=lambda p: tuple(map(int, re.findall(r"\d+", p.name)))) / "Contents/Developer")
-PY
-)"
-  xcodebuild -version
+  source tests/xcode.sh
   download _macos.arm64.zip engine.zip dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
   templates="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
   engine="$PWD/engine/Godot.app/Contents/MacOS/Godot"
@@ -76,9 +68,14 @@ case "$platform" in
     xcodebuild -project "$project" -configuration Debug -sdk iphoneos -arch arm64 \
         CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/device" build > device.log || { tail -60 device.log; exit 1; }
     nm -gU device/*.app/Anchor | grep -w _gdext_rust_init
-    xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch x86_64 \
-        CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/app" build > build.log || { tail -60 build.log; exit 1; }
-    nm -gU app/*.app/Anchor | grep -w _gdext_rust_init
-    bash ../tests/ios.sh
+    if [[ -f ../simulator.a ]]; then
+      archive=$(find . -path '*libgodot*.xcframework/*-simulator/libgodot.a' | head -1)
+      test -f "$archive"
+      cp ../simulator.a "$archive"
+      xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch arm64 \
+          CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/app" build > build.log || { tail -60 build.log; exit 1; }
+      nm -gU app/*.app/Anchor | grep -w _gdext_rust_init
+      bash ../tests/ios.sh
+    fi
     ;;
 esac

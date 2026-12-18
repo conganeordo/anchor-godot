@@ -13,7 +13,7 @@ jobs:
         include:
           - {target: ios, os: macos-15}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,6 +24,18 @@ jobs:
           path: bundle
           github-token: ${{ github.token }}
           run-id: 50227863597
+      - uses: actions/cache/restore@v5
+        id: simulator
+        with:
+          key: ios48-arm-${{ hashFiles('tests/simulator.sh') }}
+          path: simulator.a
+      - if: steps.simulator.outputs.cache-hit != 'true'
+        run: bash tests/simulator.sh
+      - uses: actions/cache/save@v5
+        if: steps.simulator.outputs.cache-hit != 'true'
+        with:
+          key: ios48-arm-${{ hashFiles('tests/simulator.sh') }}
+          path: simulator.a
       - run: bash tests/export.sh ${{ matrix.target }}
       - if: matrix.target == 'android'
         name: Start x86_64 emulator and verify playback
