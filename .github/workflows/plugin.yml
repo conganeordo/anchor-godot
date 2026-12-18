@@ -5,6 +5,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      ios_simulator:
+        description: Also build a matching Godot 4.8 ARM64 simulator and run the iOS app
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -93,8 +98,63 @@ jobs:
           name: native-${{ matrix.os }}
           path: anchor-godot/addons/anchor/bin/
           if-no-files-found: error
+  cross:
+    name: Cross · ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: web, os: ubuntu-24.04}
+          - {target: android, os: ubuntu-24.04}
+          - {target: ios, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: anchor-godot
+          persist-credentials: false
+      - id: runtime
+        run: echo "rev=$(cat anchor-godot/native/runtime-rev)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          repository: conganeordo/anchor-rust
+          ref: ${{ steps.runtime.outputs.rev }}
+          path: anchor-rust
+          persist-credentials: false
+      - if: matrix.target == 'web'
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 6.0.12
+      - name: Toolchain
+        run: |
+          if [[ "${{ matrix.target }}" == web ]]; then
+            rustup toolchain install nightly-2026-09-29 --profile minimal --component rust-src --target wasm32-unknown-emscripten
+            rustup override set nightly-2026-09-29
+          else
+            rustup toolchain install stable --profile minimal
+            rustup override set stable
+          fi
+          if [[ "${{ matrix.target }}" == android ]]; then
+            ndk=28.2.13676358
+            if [[ ! -d "$ANDROID_HOME/ndk/$ndk" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk"; fi
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            anchor-godot/native/target
+          key: cross-v1-${{ matrix.target }}-${{ hashFiles('anchor-godot/native/**/Cargo.lock', 'anchor-godot/scripts/cross.sh') }}
+      - run: bash scripts/cross.sh ${{ matrix.target }}
+        working-directory: anchor-godot
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.target }}
+          path: anchor-godot/addons/anchor/bin/
+          if-no-files-found: error
   package:
-    needs: native
+    needs: [native, cross]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -111,9 +171,46 @@ jobs:
           name: Anchor-Godot
           path: dist/*
           if-no-files-found: error
+  export:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: web, os: ubuntu-24.04}
+          - {target: android, os: ubuntu-24.04}
+          - {target: ios, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: Anchor-Godot
+          path: bundle
+      - if: matrix.target == 'ios' && inputs.ios_simulator
+        uses: actions/cache@v5
+        id: simulator
+        with:
+          key: ios48-arm-${{ hashFiles('tests/simulator.sh', 'tests/xcode.sh') }}
+          path: simulator.a
+      - if: matrix.target == 'ios' && inputs.ios_simulator && steps.simulator.outputs.cache-hit != 'true'
+        run: bash tests/simulator.sh
+      - run: bash tests/export.sh ${{ matrix.target }}
+      - if: matrix.target == 'android'
+        name: Start x86_64 emulator and verify playback
+        run: bash tests/android.sh
+      - if: always() && matrix.target == 'web'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Chromium-playback
+          path: output/*.png
+          if-no-files-found: warn
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: package
+    needs: export
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -126,4 +223,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --repo "$GITHUB_REPOSITORY" --title "Anchor Godot $GITHUB_REF_NAME" --notes "Godot 4.8 · Windows x64, Linux x64, macOS arm64 + x64. Extract Anchor-Godot.zip into the project root. No Rust installation needed. The optional Anchor Import plugin imports .anchor files."
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --repo "$GITHUB_REPOSITORY" --title "Anchor Godot $GITHUB_REF_NAME" --notes "Godot 4.8 · Windows x64, Linux x64, macOS arm64 + x64, Android arm64 + x86_64, iOS device + simulator, Web single-thread + threads. Web requires Extensions Support. Extract Anchor-Godot.zip into the project root. No Rust installation needed. The optional Anchor Import plugin imports .anchor files."

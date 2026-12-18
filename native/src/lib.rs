@@ -184,7 +184,9 @@ impl AnchorCore {
                 result.set("frame", frame);
                 result.set("finished", tick.finished);
             }
-            Err(e) => godot_error!("{e}"),
+            Err(e) => {
+                godot_error!("{e}");
+            }
         }
         result
     }

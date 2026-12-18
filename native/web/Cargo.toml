@@ -1,0 +1,23 @@
+[package]
+name = "anchor-godot"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+license = "MIT"
+
+# gdext #1731 blocks wasm32 in 0.5.6. Share the adapter source and isolate the binding pin.
+[lib]
+path = "../src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+anchor-runtime = { path = "../../../anchor-rust" }
+godot = { version = "=0.5.5", default-features = false, features = ["api-4-4"] }
+serde_json = "1"
+
+[features]
+web = ["godot/experimental-wasm", "godot/lazy-function-tables"]
+web-single = ["web", "godot/experimental-wasm-nothreads"]
+
+[profile.release]
+strip = true

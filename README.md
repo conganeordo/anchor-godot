@@ -6,9 +6,29 @@
 2. 关闭 Godot，将 ZIP 解压到游戏根目录，确认 `addons/anchor/anchor.gdextension` 和 `project.godot` 的路径关系。首次安装后重新打开工程。
 3. 在 Node2D 上挂载 `addons/anchor/playback/anchor_player.gd`，将 Source 指向 .anchor.json。需要导入 .anchor 资源时，在项目设置的插件页启用 Anchor Import。
 
-播放器无需安装 Rust。包内包含 Windows x64、Linux x64 和 macOS 通用动态库。macOS 使用临时签名，未公证。单独分发 PCK 时还要携带对应平台的动态库。移动端和 Web 暂未提供。
+播放器无需安装 Rust。单独分发 PCK 时还要携带对应平台的动态库。请用 Godot 4.8 的标准单精度版本，安装与编辑器版本一致的导出模板。
+
+| 平台 | 包内目标 | 导出设置 |
+| --- | --- | --- |
+| 桌面 | Windows x64、Linux x64、macOS 通用动态库 | macOS 临时签名，未公证 |
+| Android | arm64-v8a、x86_64 | 只勾选支持的 ABI，最低 API 24。原生库按 16 KB 页对齐 |
+| iOS | ARM64 真机、ARM64 和 x86_64 模拟器 | 保留整个 AnchorCore.xcframework。用 macOS 和 Xcode 26 导出并设置自己的 Team 和 Bundle ID。部署目标不低于 iOS 14。[Godot 4.8 官方模拟器模板](https://github.com/godotengine/godot/issues/126450) 的引擎与 AccessKit 架构不匹配。使用 Apple Silicon 模拟器时需要自行构建匹配的 ARM64 引擎。真机导出可用官方模板 |
+| Web | wasm32 单线程和多线程 | 使用 Compatibility 渲染器，开启 **Extensions Support**。Godot 根据 **Thread Support** 选择对应模块 |
+
+Web 支持处于实验阶段。将导出的全部文件部署到同一站点，保留模块的原始文件名，游戏导出名不要使用 anchor_godot。服务器应为 .wasm 返回 `application/wasm`。建议先关闭线程，在 localhost 或 HTTPS 上测试。多线程要启用跨源隔离，例如通过下面的响应头。
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+移动端导出前，在项目设置里启用 Import ETC2 ASTC（rendering/textures/vram_compression/import_etc2_astc）。如果游戏读取 .anchor.json，记得把 *.json 加入非资源文件导出过滤器。示例见 [测试预设](tests/export/export_presets.cfg)。
+
+CI 发布前会从插件 ZIP 导出测试项目，验证 Android 模拟器、iOS 未签名真机应用链接和 Chromium 的两种线程模式。手动运行 Godot plugin 工作流并勾选 ios_simulator 时，CI 还会为测试工程编译专用的 ARM64 模拟器引擎。此引擎仅用于测试，不随插件分发。
 
 ## 从源码构建
+
+移动端与 Web 的构建入口见 [cross.sh](scripts/cross.sh) 和 [CI 工具链](.github/workflows/plugin.yml)。Web 通过 native/web/Cargo.toml 复用 native/src/lib.rs，临时固定 godot-rust 0.5.5 以规避 [0.5.6 的 wasm32 布局问题](https://github.com/godot-rust/gdext/issues/1731)。
 
 维护者更新 `native/runtime-rev` 时填入已推送的 anchor-rust 完整提交号。main 和 PR 会编译并测试插件。推送 v 开头的版本标签会在测试通过后自动发布 ZIP 和 SHA-256。
 
