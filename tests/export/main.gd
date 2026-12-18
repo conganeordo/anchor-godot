@@ -4,7 +4,7 @@ const Player = preload("res://addons/anchor/playback/anchor_player.gd")
 var actor = Player.new()
 
 func _ready():
-	actor.position = Vector2(320, 180)
+	actor.position = get_viewport_rect().size * 0.5
 	actor.playing = false
 	add_child(actor)
 	if not actor.load_file("res://chest.anchor.json") or not actor.play_clip("open"):
