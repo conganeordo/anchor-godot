@@ -48,6 +48,7 @@ case "$1" in
     done
     ;;
   web)
+    args=(--locked --release --manifest-path native/web/Cargo.toml --target-dir native/target)
     target=wasm32-unknown-emscripten
     flags="-Clink-args=-sSIDE_MODULE=2 -Cpanic=abort -Zdefault-visibility=hidden -Zlink-native-libraries=no"
     for mode in single threads; do

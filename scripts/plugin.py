@@ -12,11 +12,14 @@ NOTICE = BIN / "THIRD_PARTY.txt"
 
 
 def notices():
-    metadata = json.loads(subprocess.check_output([
-        "cargo", "metadata", "--manifest-path", "native/Cargo.toml",
-        "--format-version", "1", "--locked"
-    ], cwd=ROOT))
-    crates = metadata["packages"]
+    packages = {}
+    for manifest in ("native/Cargo.toml", "native/web/Cargo.toml"):
+        metadata = json.loads(subprocess.check_output([
+            "cargo", "metadata", "--manifest-path", manifest,
+            "--format-version", "1", "--locked"
+        ], cwd=ROOT))
+        packages.update((pkg["id"], pkg) for pkg in metadata["packages"])
+    crates = packages.values()
     BIN.mkdir(parents=True, exist_ok=True)
     with NOTICE.open("w", encoding="utf8") as out:
         for crate in crates:

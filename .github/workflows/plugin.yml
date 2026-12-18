@@ -140,7 +140,7 @@ jobs:
           path: |
             ~/.cargo/registry
             anchor-godot/native/target
-          key: cross-v1-${{ matrix.target }}-${{ hashFiles('anchor-godot/native/Cargo.lock', 'anchor-godot/scripts/cross.sh') }}
+          key: cross-v1-${{ matrix.target }}-${{ hashFiles('anchor-godot/native/**/Cargo.lock', 'anchor-godot/scripts/cross.sh') }}
       - run: bash scripts/cross.sh ${{ matrix.target }}
         working-directory: anchor-godot
       - uses: actions/upload-artifact@v7
