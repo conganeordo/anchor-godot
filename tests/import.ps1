@@ -14,7 +14,8 @@ Set-Content -Encoding utf8NoBOM -LiteralPath "$dest/project.godot" -Value @(
 )
 # Register the native classes before enabling the editor importer, as in a new project.
 function Invoke-AnchorImport {
-    $log=& $Godot --headless --path $dest --import 2>&1
+    # Give the editor time to finish registering extension classes on fresh runners.
+    $log=& $Godot --headless --path $dest --editor --max-fps 60 --quit-after 180 --verbose 2>&1
     $code=$LASTEXITCODE
     if ($code -or ($log -match 'ERROR:|handle_crash')) {
         $log

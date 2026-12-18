@@ -39,7 +39,7 @@ jobs:
           ref: ${{ steps.runtime.outputs.rev }}
           path: anchor-rust
           persist-credentials: false
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         with:
           key: anchor-${{ matrix.os }}-${{ hashFiles('anchor-godot/native/Cargo.lock') }}
           path: |
@@ -62,6 +62,13 @@ jobs:
           else
             pwsh -NoProfile -File scripts/build-native.ps1
           fi
+      - uses: actions/cache/save@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          key: anchor-${{ matrix.os }}-${{ hashFiles('anchor-godot/native/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry
+            anchor-godot/native/target
       - name: Verify Godot import, playback and reimport
         working-directory: anchor-godot
         shell: pwsh
