@@ -1,12 +1,24 @@
 # Anchor · Godot 播放器
 
+## 安装播放器
+
+1. 从 [GitHub Releases](https://github.com/conganeordo/anchor-godot/releases/latest/download/Anchor-Godot.zip) 下载 **Anchor-Godot.zip**。选择带有动态库的附件，GitHub 自动生成的 Source code 只有源码。
+2. 关闭 Godot，将 ZIP 解压到游戏根目录，确认 `addons/anchor/anchor.gdextension` 和 `project.godot` 的路径关系。首次安装后重新打开工程。
+3. 在 Node2D 上挂载 `addons/anchor/playback/anchor_player.gd`，将 Source 指向 .anchor.json。需要导入 .anchor 资源时，在项目设置的插件页启用 Anchor Import。
+
+播放器无需安装 Rust。包内包含 Windows x64、Linux x64 和 macOS 通用动态库。macOS 使用临时签名，未公证。单独分发 PCK 时还要携带对应平台的动态库。移动端和 Web 暂未提供。
+
+## 从源码构建
+
+维护者更新 `native/runtime-rev` 时填入已推送的 anchor-rust 完整提交号。main 和 PR 会编译并测试插件。推送 v 开头的版本标签会在测试通过后自动发布 ZIP 和 SHA-256。
+
 MIT。源码开发需要同级的 anchor-rust、Rust 1.94+ 和平台链接器。先在本仓库运行以下命令。
 
 ```powershell
 pwsh -File scripts/build-native.ps1
 ```
 
-脚本用 Cargo.lock 构建本机的 AnchorCore。Godot 4.8 已在 Windows x64 验证。Linux x64 和 macOS 需要在目标平台构建并验证。动态库不入库。构建后将本仓库的 `addons/anchor/` 整个复制到游戏的 `addons/` 下，并附上 LICENSE。开发 Anchor 编辑器时请与 anchor-editor 平级放置，由编辑器同步脚本。
+脚本用 Cargo.lock 构建本机的 AnchorCore。CI 使用 Godot 4.8。动态库不入库。构建后将本仓库的 `addons/anchor/` 整个复制到游戏的 `addons/` 下，并附上 LICENSE。开发 Anchor 编辑器时请与 anchor-editor 平级放置，由编辑器同步脚本。
 
 ## 目录
 

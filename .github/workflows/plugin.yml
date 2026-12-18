@@ -1,0 +1,115 @@
+name: Godot plugin
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            engine: win64.exe
+            digest: a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001
+          - os: ubuntu-22.04
+            engine: linux.x86_64
+            digest: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+          - os: macos-15
+            engine: macos.arm64
+            digest: dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: anchor-godot
+          persist-credentials: false
+      - id: runtime
+        shell: bash
+        run: echo "rev=$(cat anchor-godot/native/runtime-rev | tr -d '\r')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          repository: conganeordo/anchor-rust
+          ref: ${{ steps.runtime.outputs.rev }}
+          path: anchor-rust
+          persist-credentials: false
+      - name: Compile AnchorCore
+        working-directory: anchor-godot
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add x86_64-apple-darwin aarch64-apple-darwin
+            mkdir -p addons/anchor/bin
+            cargo build --release --locked --manifest-path native/Cargo.toml --target-dir native/target --target x86_64-apple-darwin --target aarch64-apple-darwin
+            lib=addons/anchor/bin/libanchor_godot.dylib
+            lipo -create native/target/*-apple-darwin/release/libanchor_godot.dylib -output "$lib"
+            lipo "$lib" -verify_arch arm64 x86_64
+            codesign --force --sign - "$lib"
+          else
+            pwsh -NoProfile -File scripts/build-native.ps1
+          fi
+      - name: Verify Godot import, playback and reimport
+        working-directory: anchor-godot
+        shell: pwsh
+        run: |
+          $file = "Godot_v4.8-stable_${{ matrix.engine }}.zip"
+          curl --fail --location --retry 4 -o engine.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/$file"
+          if ($LASTEXITCODE -or (Get-FileHash engine.zip).Hash -ne "${{ matrix.digest }}") { throw "Engine download failed" }
+          if ($IsWindows) {
+            Expand-Archive engine.zip engine
+            $exe = (Get-ChildItem engine -Filter '*console.exe' -Recurse)[0].FullName
+          } else {
+            unzip -q engine.zip -d engine
+            $exe = (Get-ChildItem engine -File -Recurse | Where-Object { $_.Name -eq 'Godot' -or $_.Name -like '*.x86_64' } | Select-Object -First 1).FullName
+            chmod +x $exe
+          }
+          ./tests/import.ps1 -Godot $exe -Project tests/chest.anchor.json
+      - if: runner.os == 'Linux'
+        working-directory: anchor-godot
+        run: python3 scripts/plugin.py notices
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.os }}
+          path: anchor-godot/addons/anchor/bin/
+          if-no-files-found: error
+  package:
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          merge-multiple: true
+          path: addons/anchor/bin
+      - run: python3 scripts/plugin.py package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Anchor-Godot
+          path: dist/*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Anchor-Godot
+          path: dist
+      - name: Publish tested plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --repo "$GITHUB_REPOSITORY" --title "Anchor Godot $GITHUB_REF_NAME" --notes "Godot 4.8 · Windows x64, Linux x64, macOS arm64 + x64. Extract Anchor-Godot.zip into the project root. No Rust installation needed. The optional Anchor Import plugin imports .anchor files."
