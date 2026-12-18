@@ -1,6 +1,7 @@
 """Assemble a Godot addon from tested native artifacts. No runtime installation."""
 import hashlib
 import json
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -64,7 +65,6 @@ def package():
             out.write(ROOT / path, path)
         for name in libraries:
             out.write(BIN / name, "addons/anchor/bin/" + name)
-        import plistlib
         framework = BIN / "AnchorCore.xcframework"
         info = framework / "Info.plist"
         variants = plistlib.loads(info.read_bytes())["AvailableLibraries"]

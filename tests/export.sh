@@ -66,5 +66,6 @@ case "$platform" in
     xcodebuild -project "$project" -configuration Debug -sdk iphonesimulator -arch arm64 \
         CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/app" build > build.log || { tail -60 build.log; exit 1; }
     nm -gU app/*.app/Anchor | grep -w _gdext_rust_init
+    bash ../tests/ios.sh
     ;;
 esac
